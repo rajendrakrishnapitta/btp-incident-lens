@@ -7,7 +7,7 @@ export const docs = {
   destination:'https://help.sap.com/docs/connectivity/sap-btp-connectivity-cf/check-availability-of-destination',
   cf:'https://v3-apidocs.cloudfoundry.org/version/3.195.0/#processes'
 };
-const layers = {
+export const layers = {
   CC:['Connectivity','Cloud Connector administrator'],
   DS:['Destinations','BTP application team'],
   ID:['Identity','Identity and access team'],

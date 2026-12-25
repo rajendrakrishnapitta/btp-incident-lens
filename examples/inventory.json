@@ -1,0 +1,16 @@
+{
+  "certificates":[
+    {"alias":"orders-client","expiresAt":"2026-12-31T09:15:00Z"},
+    {"alias":"orders-server","expiresAt":"2027-04-01T09:15:00Z"}
+  ],
+  "destinations":[
+    {"alias":"erp-qa",
+     "baseline":{"Type":"HTTP","ProxyType":"OnPremise","Authentication":"PrincipalPropagation","CloudConnectorLocationId":"QA","URL":"http://erp.example.invalid:8000/sap/opu/odata"},
+     "candidate":{"Type":"HTTP","ProxyType":"OnPremise","Authentication":"PrincipalPropagation","CloudConnectorLocationId":"TEST","URL":"http://erp.example.invalid:8000/sap/opu/odata"}}
+  ],
+  "entitlements":{
+    "complete":true,
+    "required":[{"service":"destination","plan":"lite","additional":1},{"service":"connectivity","plan":"lite","additional":1}],
+    "assigned":[{"service":"destination","plan":"lite","enabled":true,"limit":2,"used":2},{"service":"connectivity","plan":"lite","enabled":true,"unlimited":true}]
+  }
+}

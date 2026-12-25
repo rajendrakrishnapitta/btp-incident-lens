@@ -10,3 +10,11 @@ service-key*.json
 local/
 reports/
 stage/
+*.private
+*.jsonl
+inbox/
+ledger/
+*.policy.json
+*.signed.json
+*.crt
+*.p12

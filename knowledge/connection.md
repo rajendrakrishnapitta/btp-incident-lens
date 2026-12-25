@@ -1,0 +1,1 @@
+An HTTP destination availability test checks reachability. Investigate the exact resource and method used by the application separately. Correlate the result with the connector request trace and the backend access log.

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "orders",
+    "file": "orders.md",
+    "kind": "runbook",
+    "service": "orders-qa",
+    "approved": true,
+    "aiAllowed": false,
+    "validUntil": "2030-01-01T00:00:00Z",
+    "tags": [
+      "CC-02",
+      "ID-04"
+    ],
+    "sha256": "5639b1cf635c05ff09c9a06671466073d030c46d79ed7bd98fbaa9d788be2633"
+  },
+  {
+    "id": "connection",
+    "file": "connection.md",
+    "kind": "sap",
+    "service": "orders-qa",
+    "approved": true,
+    "aiAllowed": true,
+    "validUntil": "2030-01-01T00:00:00Z",
+    "tags": [
+      "CC-02"
+    ],
+    "source": "https://help.sap.com/docs/CP_CONNECTIVITY/b865ed651e414196b39f8922db2122c7/check-availability-of-destination-cockpit",
+    "sha256": "e89b6a0b106c591876c70d745515b8903abe8f420671881f0c075ace772256aa"
+  }
+]

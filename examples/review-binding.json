@@ -1,0 +1,113 @@
+{
+  "incident": {
+    "service": "orders-qa",
+    "observedAt": "2026-12-25T09:15:00Z",
+    "events": [
+      {
+        "eventId": "ALM-01",
+        "service": "orders-qa",
+        "area": "CC",
+        "at": "2026-12-25T09:12:00Z",
+        "state": "OPEN",
+        "severity": "ERROR"
+      },
+      {
+        "eventId": "ALM-01",
+        "service": "orders-qa",
+        "area": "CC",
+        "at": "2026-12-25T09:12:00Z",
+        "state": "OPEN",
+        "severity": "ERROR"
+      },
+      {
+        "eventId": "ALM-02",
+        "service": "orders-qa",
+        "area": "ID",
+        "at": "2026-12-25T09:03:00Z",
+        "state": "OPEN",
+        "severity": "WARNING"
+      },
+      {
+        "eventId": "ALM-02",
+        "service": "orders-qa",
+        "area": "ID",
+        "at": "2026-12-25T09:10:00Z",
+        "state": "CLOSED",
+        "severity": "WARNING"
+      },
+      {
+        "eventId": "ALM-03",
+        "service": "different-service",
+        "area": "CC",
+        "at": "2026-12-25T09:11:00Z",
+        "state": "OPEN",
+        "severity": "ERROR"
+      }
+    ],
+    "ruleIds": [
+      "CC-02",
+      "ID-04"
+    ]
+  },
+  "inventory": {
+    "certificates": [
+      {
+        "alias": "orders-client",
+        "expiresAt": "2026-12-31T09:15:00Z"
+      },
+      {
+        "alias": "orders-server",
+        "expiresAt": "2027-04-01T09:15:00Z"
+      }
+    ],
+    "destinations": [
+      {
+        "alias": "erp-qa",
+        "baseline": {
+          "Type": "HTTP",
+          "ProxyType": "OnPremise",
+          "Authentication": "PrincipalPropagation",
+          "CloudConnectorLocationId": "QA",
+          "URL": "http://erp.example.invalid:8000/sap/opu/odata"
+        },
+        "candidate": {
+          "Type": "HTTP",
+          "ProxyType": "OnPremise",
+          "Authentication": "PrincipalPropagation",
+          "CloudConnectorLocationId": "TEST",
+          "URL": "http://erp.example.invalid:8000/sap/opu/odata"
+        }
+      }
+    ],
+    "entitlements": {
+      "complete": true,
+      "required": [
+        {
+          "service": "destination",
+          "plan": "lite",
+          "additional": 1
+        },
+        {
+          "service": "connectivity",
+          "plan": "lite",
+          "additional": 1
+        }
+      ],
+      "assigned": [
+        {
+          "service": "destination",
+          "plan": "lite",
+          "enabled": true,
+          "limit": 2,
+          "used": 2
+        },
+        {
+          "service": "connectivity",
+          "plan": "lite",
+          "enabled": true,
+          "unlimited": true
+        }
+      ]
+    }
+  }
+}

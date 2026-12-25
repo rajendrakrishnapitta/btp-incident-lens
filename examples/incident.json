@@ -1,0 +1,12 @@
+{
+  "service":"orders-qa",
+  "observedAt":"2026-12-25T09:15:00Z",
+  "excerpt":"HTTP 403 Access denied to resource /sap/opu/odata on system ERP.\nHTTP 403 CSRF token validation failed.",
+  "events":[
+    {"eventId":"ALM-01","service":"orders-qa","area":"CC","at":"2026-12-25T09:12:00Z","state":"OPEN","severity":"ERROR"},
+    {"eventId":"ALM-01","service":"orders-qa","area":"CC","at":"2026-12-25T09:12:00Z","state":"OPEN","severity":"ERROR"},
+    {"eventId":"ALM-02","service":"orders-qa","area":"ID","at":"2026-12-25T09:03:00Z","state":"OPEN","severity":"WARNING"},
+    {"eventId":"ALM-02","service":"orders-qa","area":"ID","at":"2026-12-25T09:10:00Z","state":"CLOSED","severity":"WARNING"},
+    {"eventId":"ALM-03","service":"different-service","area":"CC","at":"2026-12-25T09:11:00Z","state":"OPEN","severity":"ERROR"}
+  ]
+}

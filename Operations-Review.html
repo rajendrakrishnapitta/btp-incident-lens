@@ -1,0 +1,428 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><title>BTP Incident Lens · Operations review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183447;background:#eff4f6;font:15px/1.55 system-ui,sans-serif}
+header{background:#0b293b;color:white}main,nav{max-width:1120px;width:92%;margin:auto}
+nav,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav{padding:18px 0;font-weight:650;font-size:18px}nav small{font-size:12px;color:#9fe6da}
+main{padding:30px 0 42px}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,38px);line-height:1.2;letter-spacing:-1.2px}
+h2{font-size:18px;letter-spacing:-.4px}h3{font-size:15px}p{margin-top:8px}p,small{color:#4b6372}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+section,aside{padding:21px;border:1px solid #d2dfe5;border-radius:14px;background:#fff;overflow-wrap:anywhere}
+aside{margin:22px 0 18px;background:#e0f3f1;border-color:#b9e1de}
+b{color:#05776e;font-size:12px;letter-spacing:1px;text-transform:uppercase}
+.item{border-top:1px solid #e2eaee;margin-top:13px;padding-top:12px}
+button,select{max-width:100%;font:inherit;color:#16465a;background:white;border:1px solid #b6ccd3;border-radius:8px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button:hover:enabled{border-color:#06827a}
+.tag{font-weight:650;color:#075f55;background:#d7f4ed;font-size:12px;padding:3px 9px;border-radius:6px}
+.ALERT{color:#952a28;background:#ffe2df}.REVIEW,.UNKNOWN{background:#fff0cd;color:#80500c}
+a{color:#036b75}#yes{background:#076963;color:white}#decision{padding:12px;background:#eff5f7;margin:12px 0;border-radius:8px}
+@media(max-width:780px){.grid{grid-template-columns:1fr}section,aside{padding:16px}}
+</style></head>
+<body><header><nav>BTP Incident Lens <small>OFFLINE EXERCISE &nbsp; / &nbsp; NO TENANT CONNECTION</small></nav></header>
+<main><div class="row"><h1>Review a failed sales order</h1><button id="reset">Reset case</button></div>
+<p>Orders QA · 25 Dec 2026 · 09:15 UTC · Synthetic evidence</p>
+<aside><div class="row"><h2>Change the evidence</h2><select aria-label="Scenario" id="scenario">
+<option value="open">403 with configuration drift</option><option value="closed">Connector event resolved</option>
+<option value="clean">Configuration corrected</option><option value="other">Unknown error</option></select></div>
+<p id="overview"></p></aside>
+<div class="grid">
+<section><b>01 / Triage</b><h2>What failed?</h2><div id="findings"></div></section>
+<section><b>02 / Readiness</b><h2>What else needs attention?</h2><div id="inventory"></div></section>
+<section><b>03 / SAP Cloud ALM</b><h2>Related events</h2><div id="events"></div><p>Same service and area, open at the incident time, within 15 minutes. A match alone cannot establish causation.</p></section>
+<section><b>04 / Explanation</b><h2>Local fallback</h2><p id="brief"></p><p>The AI Core connection is off in this exercise. The CLI can request a cited explanation with explicit opt-in.</p></section>
+<section><b>05 / Retrieval</b><h2>Supporting passages</h2><div id="sources"></div></section>
+<section><b>06 / Change control</b><h2>Practice a separate approval</h2><p>A sandbox operator requests a start for a stopped app. This exercise is independent of the sales order incident. Starting an app does not resolve a 403.</p>
+<div id="decision" role="status"></div>
+<div class="row"><button id="yes">Simulate approval</button><button id="no">Reject</button></div>
+<p>The CLI requires separate signatures and a new state check before a live start. This page cannot execute changes.</p></section>
+</div></main><script>
+// Same deterministic rules in the CLI and offline viewer. No input text is returned.
+const docs = {
+  http:'https://community.sap.com/t5/technology-blog-posts-by-sap/troubleshooting-http-errors-in-sap-cloud-integration-inbound/ba-p/13556953',
+  auth:'https://help.sap.com/docs/integration-suite/isuite-integrations-and-apis/setting-up-inbound-http-connections-for-api-clients',
+  api:'https://help.sap.com/docs/integration-suite/isuite-integrations-and-apis/specifying-service-instance-and-service-key-parameters-in-json-format',
+  messages:'https://help.sap.com/docs/cloud-integration/sap-cloud-integration/message-status',
+  destination:'https://help.sap.com/docs/connectivity/sap-btp-connectivity-cf/check-availability-of-destination',
+  cf:'https://v3-apidocs.cloudfoundry.org/version/3.195.0/#processes'
+};
+const layers = {
+  CC:['Connectivity','Cloud Connector administrator'],
+  DS:['Destinations','BTP application team'],
+  ID:['Identity','Identity and access team'],
+  CI:['Integration Suite','Integration team'],
+  CF:['Cloud Foundry','Cloud Foundry operator'],
+  DB:['HANA Cloud','Database administrator'],
+  TLS:['TLS','Certificate owner'],
+  WEB:['HTTP','API owner']
+};
+function rule(id, title, pattern, example, why, next, verify, source, level='Investigate') {
+  const [area,owner] = layers[id.split('-')[0]];
+  const url = typeof source==='number' ? 'https://userapps.support.sap.com/sap/support/knowledge/en/'+source : docs[source];
+  return {id,area,owner,title,pattern,example,why,next,verify,url,level};
+}
+const rules = [
+ rule('CC-01','No matching connector tunnel',/no (?:sap )?cloud connector.{0,170}(?:connected|matching|tunnel)|no matching (?:cloud connector|tunnel)|could not open tunnel/i,
+ 'There is no SAP Cloud Connector connected to your subaccount matching the requested tunnel.',
+ 'The connectivity service could not find a matching tunnel.',
+ 'Compare the subaccount ID, region and Location ID in the destination and active connector. Include a blank default ID in the comparison.',
+ 'Check tunnel status at the failure time and repeat a permitted read on the same destination.',2697040),
+ rule('CC-02','Resource denied by Cloud Connector',/access denied to resource.{0,160}(?:on system|cloud connector)|expose the resource correctly in your cloud connector/i,
+ 'HTTP 403 Access denied to resource /sap/opu/odata on system ERP.',
+ 'The request reached a connector access rule. A successful connection check alone cannot validate this path.',
+ 'Compare the exact virtual host, port and failing URL path with Cloud To On-Premise mappings and the resource list. Check exact-path versus subtree scope.',
+ 'Confirm the intended read reaches the backend. Keep unrelated paths restricted.',2667924),
+ rule('CC-03','Virtual system mapping rejected',/access denied to system on host|expose the system correctly in your cloud connector/i,
+ 'Access denied to system on host ERP.',
+ 'The virtual system may differ from the one the connector exposes.',
+ 'Compare the destination host, port and location with the virtual end of the mapping. Check the active connector for that subaccount.',
+ 'Confirm that the correct system appears in the connector request trace.',3783440),
+ rule('CC-04','Connection to the backend timed out',/SocketTimeoutException:\s*connect timed out|connect ETIMEDOUT|connection timed out during connect/i,
+ 'java.net.SocketTimeoutException: connect timed out',
+ 'The connection was not established in time. The failing network hop is still unknown.',
+ 'Identify the component reporting the timeout. For on-premise traffic, check connector reachability to the mapped internal host and port.',
+ 'Review the connection time for a new authorized request from the same network path.',3722253),
+ rule('DS-01','Destination lookup or binding failed',/failed to load destination|no binding to (?:a |the )?connectivity service|destination .{1,80}(?:not found|does not exist)/i,
+ 'CAP failed to load destination ERP_QA.',
+ 'The application could not resolve or use the selected destination.',
+ 'Check the destination name, tenant context and service binding. On-premise calls also need connectivity access.',
+ 'Check lookup from the same application and tenant before testing the backend.',3467945),
+ rule('ID-01','Token audience mismatch',/not in the token audience|invalid (?:token )?audience|audience (?:validation failed|mismatch)/i,
+ 'HTTP 401 Some parties were not in the token audience.',
+ 'The resource server may be rejecting a token issued for a different application.',
+ 'Compare the intended resource, client binding, issuer and tenant locally. Keep raw tokens out of tickets and public decoders.',
+ 'Retry the same read with a freshly issued token for the intended service.',3539401),
+ rule('ID-02','OAuth client rejected',/\binvalid_client\b|client authentication failed/i,
+ 'Token endpoint returned invalid_client.',
+ 'Authentication failed at the client step. A role change might not address it.',
+ 'Compare the token endpoint, client ID, grant and active credential version against the same service binding. Never paste the secret.',
+ 'Confirm token acquisition succeeds before checking the resource call.',3447982),
+ rule('ID-03','Expired access token',/\b(?:jwt|access token|bearer token|token) (?:has |is )?expired\b|JwtExpiredException/i,
+ 'HTTP 401 JWT expired.',
+ 'The token may be outside its validity period.',
+ 'Check UTC time on both sides, the token cache lifetime and refresh behavior.',
+ 'Verify the next refresh succeeds and later requests use the refreshed token.',3732506),
+ rule('ID-04','CSRF validation failed',/csrf[ _-]token (?:validation failed|mismatch|is invalid|required)|invalid csrf token/i,
+ 'HTTP 403 CSRF token validation failed.',
+ 'The write may be missing the token or session associated with the service.',
+ 'Check the token fetch, service root and session cookie continuity. Keep CSRF protection enabled.',
+ 'Verify a controlled test change in a sandbox. Check for prior business effects before any replay.',3048103),
+ rule('TLS-01','Certificate validity error',/CertificateExpiredException|certificate has expired|CERT_HAS_EXPIRED/i,
+ 'javax.net.ssl.SSLHandshakeException: CertificateExpiredException',
+ 'The handshake reports an expired certificate somewhere in the path.',
+ 'Check UTC time, the presented chain, the selected client alias and certificate validity dates on the failing hop.',
+ 'After approved renewal, verify the served chain from the affected runtime.',3312400),
+ rule('TLS-02','Certificate path could not be verified',/PKIX path building failed|unable to find valid certification path|unable to verify the first certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE/i,
+ 'PKIX path building failed during outbound TLS.',
+ 'The client could not build a trusted certificate path.',
+ 'Review the intermediates sent by the server and the trust store used by the calling runtime. Keep TLS verification enabled.',
+ 'Confirm a validated connection from the same runtime and endpoint.',2593048),
+ rule('CI-01','Required mapping element missing',/CANNOT_PRODUCE_ELEMENT|cannot produce target element|queue has not enough values/i,
+ 'Mapping failed with CANNOT_PRODUCE_ELEMENT.',
+ 'A mandatory target element may not have a value in this input context.',
+ 'Compare the source cardinality, namespace and mapping queue with the required target structure.',
+ 'Run the mapping test with anonymized failing and passing samples.',2647102),
+ rule('CI-02','Request throttled',/\b429\b.{0,35}too many requests|(?:HTTP(?:\/\d\.\d)?|status(?: code)?)\s*[:=]?\s*429\b|too many requests are running in parallel/i,
+ 'HTTP 429 Too Many Requests',
+ 'The receiver or API gateway may be limiting throughput or concurrency.',
+ 'Identify the component returning 429. Review burst size, concurrency and Retry-After. Check idempotency before retrying.',
+ 'Observe accepted requests and backlog over the next rate window.',3653675,'Review'),
+ rule('DB-01','HANA SQL privilege denial',/\b(?:sql|sap dbtech jdbc)[:(\[\s]*258\b|insufficient privilege.{0,80}guid/i,
+ 'SAP DBTech JDBC: [258] insufficient privilege',
+ 'The effective database principal may lack an object privilege.',
+ 'Use the error GUID with the authorized DBA. Check the application runtime identity and HDI grants for the specific object.',
+ 'Validate the intended operation under the runtime identity without adding broad privileges.',3301565),
+ rule('CF-01','Memory exhaustion reported',/out of memory|heap limit.{0,60}allocation failed|\bOOMKilled\b/i,
+ 'Exited with status 137 (out of memory)',
+ 'The log explicitly reports memory pressure. Exit 137 alone is inconclusive.',
+ 'Compare peak memory and container quota with the crash timestamp. Check concurrency and runtime heap settings.',
+ 'Observe memory headroom and instance stability through equivalent load.',3228064),
+ rule('CF-02','Space instance memory limit',/space_instance_memory_limit_exceeded|instance memory limit exceeded/i,
+ 'Deployment failed: space_instance_memory_limit_exceeded.',
+ 'An instance allocation exceeds a configured limit.',
+ 'Compare the per-instance manifest memory with the space and organization limits.',
+ 'Confirm the approved size fits the per-instance limit and total allocation.',3207717),
+ rule('CF-03','Organization or space quota pressure',/memory limit exceeded.{0,50}staging|(?:organi[sz]ation|space).{0,50}memory limit exceeded|has no sufficient quota|memory_quota_exceeded/i,
+ "Organization's memory limit exceeded: staging requires 512M.",
+ 'The requested allocation may exceed the remaining entitlement or quota.',
+ 'Separate service-plan quota from application memory. Account for staging and overlapping versions in the targeted org and space.',
+ 'Review remaining quota at deployment time and confirm staging finishes.',2659925),
+ rule('CF-04','Application health check failed',/liveness check unsuccessful|failed (?:the )?(?:http |tcp )?health check|instance became unhealthy/i,
+ 'Instance became unhealthy: Liveness check unsuccessful.',
+ 'Cloud Foundry did not observe a healthy instance.',
+ 'Check the assigned PORT, bind address, health endpoint and startup logs. Compare startup time with the configured timeout.',
+ 'Check the expected instances stay running and the intended route serves an approved read.',3420110),
+ rule('CF-05','Paid service plan restricted',/paid service plans are not allowed/i,
+ 'Paid service plans are not allowed for your space.',
+ 'The target space policy is restricting this service plan.',
+ 'Confirm the target org and space, plan type and approved entitlement with the platform owner.',
+ 'Check availability of the approved service plan in that space.',3514607),
+ rule('WEB-01','Authentication challenge',/\b401\s+unauthorized\b|\b(?:http(?:\/\d\.\d)?|status(?: code)?)\s*[:=]?\s*401\b/i,
+ 'HTTP 401 Unauthorized',
+ 'The status alone does not identify which endpoint challenged the request.',
+ 'Locate the first 401 across token service, application router and backend. Compare the authentication method on that hop.',
+ 'Confirm authentication at that hop before investigating permissions.', 'http','Review'),
+ rule('WEB-02','Forbidden request',/\b403\s+forbidden\b|\b(?:http(?:\/\d\.\d)?|status(?: code)?)\s*[:=]?\s*403\b/i,
+ 'HTTP 403 Forbidden',
+ 'A 403 alone cannot distinguish connector restrictions, application permissions and CSRF.',
+ 'Locate the responder. Compare method, path, user context and adjacent connector or backend messages.',
+ 'Perform a permitted read in the same user context and review the responder log.', 'http','Review'),
+ rule('WEB-03','Service unavailable',/\b503\s+service unavailable\b|\b(?:http(?:\/\d\.\d)?|status(?: code)?)\s*[:=]?\s*503\b/i,
+ 'HTTP 503 Service Unavailable',
+ 'A gateway, connector or backend may have returned this response.',
+ 'Compare route readiness, tunnel status and backend availability at the same UTC time.',
+ 'Confirm which hop recovered before resuming normal traffic.', 'http','Review')
+];
+
+function analyze(text) {
+  if (typeof text!=='string' || text.length>500000) throw Error('Use up to 500,000 characters.');
+  const hits=new Map();
+  const lines=text.split(/\r?\n/);
+  for (let i=0;i<lines.length;i++) {
+    const line=lines[i];
+    if (!line.trim()) continue;
+    const matched=rules.filter(r=>r.pattern.test(line));
+    for (const r of matched) {
+      // A specific signature supersedes a generic status only on that same line.
+      if (r.area==='HTTP' && matched.some(m=>m.area!=='HTTP')) continue;
+      if (!hits.has(r.id)) {
+        const {pattern,example,...safe}=r;
+        hits.set(r.id,{...safe,count:0,lines:[]});
+      }
+      const hit=hits.get(r.id);
+      hit.count++;
+      if(hit.lines.length<6) hit.lines.push(i+1);
+    }
+  }
+  const findings=[...hits.values()].sort((a,b)=>a.level.localeCompare(b.level)||b.count-a.count||a.id.localeCompare(b.id));
+  return {status:findings.length?'SIGNALS':'UNKNOWN',findings};
+}
+
+const samples=[
+ ['S/4HANA access','Destination check successful\nHTTP 403 Access denied to resource /sap/opu/odata on system ERP.\nHTTP 403 Access denied to resource /sap/opu/odata on system ERP.\nHTTP 403 CSRF token validation failed.'],
+ ['App crash','Instance became unhealthy: Liveness check unsuccessful.\nExited with status 137 (out of memory)\nExited with status 137 (out of memory)'],
+ ['iFlow failure','PKIX path building failed\nHTTP 429 Too Many Requests\nCANNOT_PRODUCE_ELEMENT'],
+ ['Token rejected','HTTP 401 Some parties were not in the token audience.\nToken service returned invalid_client'],
+ ['Deployment','space_instance_memory_limit_exceeded\nPaid service plans are not allowed for your space.\nSAP DBTech JDBC: [258] insufficient privilege']
+];
+
+// Compare a deliberately narrow set of non-secret fields. Never request a destination.
+const ref='https://help.sap.com/docs/connectivity/sap-btp-connectivity-cf/http-destinations';
+function snapshot(raw){
+  const d=raw?.destinationConfiguration??raw;
+  if(d?.Type!=='HTTP' || !['Internet','OnPremise'].includes(d.ProxyType) ||
+    typeof d.Authentication!=='string'||!d.Authentication.trim()||typeof d.URL!=='string') throw Error();
+  const u=new URL(d.URL);
+  if(!['https:','http:'].includes(u.protocol)||u.username||u.password||u.search||u.hash) throw Error();
+  const location=d.CloudConnectorLocationId??'';
+  if(typeof location!=='string') throw Error();
+  return {
+    ProxyType:d.ProxyType, Authentication:d.Authentication, CloudConnectorLocationId:location,
+    Scheme:u.protocol, Host:u.hostname, Port:u.port||(u.protocol==='https:'?'443':'80'), Path:u.pathname
+  };
+}
+function compare(a,b){
+  try {
+    const baseline=snapshot(a),candidate=snapshot(b);
+    const changed=Object.keys(baseline).filter(k=>baseline[k]!==candidate[k]);
+    return {status:changed.length?'REVIEW':'OK',changed,compared:Object.keys(baseline),reference:ref,
+      note:'Compare differences to the approved environment design. Host or location changes can be intentional. No connection was attempted.'};
+  }catch{
+    return {status:'UNKNOWN',reference:ref,note:'Provide two redacted HTTP destination objects. Use a plain URL without credentials, query or fragment.'};
+  }
+}
+
+
+
+// Pure functions shared with the offline review page. Never return connected URLs or raw logs.
+function alias(value) {
+  return typeof value==='string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(value);
+}
+function instant(value) {
+  if (typeof value!=='string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)) return NaN;
+  const ms=Date.parse(value);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,19)===value.slice(0,19) ? ms : NaN;
+}
+function grade(rows) {
+  return ['ALERT','UNKNOWN','REVIEW','OK'].find(k=>rows.some(r=>r.status===k)) || 'UNKNOWN';
+}
+function preflight(input, at) {
+  if(!Number.isFinite(at)) throw Error('Invalid evaluation time');
+  const rows=[];
+  const add=(name,status,detail)=>rows.push({name,status,detail});
+  const day=86400000;
+  const certs=input?.certificates;
+  if(!Array.isArray(certs)||!certs.length) add('Certificates','UNKNOWN','Supply certificate metadata or public PEM files.');
+  else for(const c of certs) {
+    const until=instant(c?.expiresAt), from=c?.validFrom===undefined ? -Infinity : instant(c.validFrom);
+    const label='Certificate · '+(alias(c?.alias)?c.alias:'unidentified');
+    if(!alias(c?.alias)||!Number.isFinite(until)||Number.isNaN(from)||from>=until)
+      add(label,'UNKNOWN','Invalid certificate metadata.');
+    else if(from>at) add(label,'ALERT','Not yet valid. Check UTC time and the deployment date.');
+    else if(until<=at) add(label,'ALERT','Expired. Verify the active certificate and renewal owner.');
+    else {
+      const days=(until-at)/day;
+      add(label,days<=7?'ALERT':days<=30?'REVIEW':'OK',Math.ceil(days)+' day(s) until expiry · '+c.expiresAt);
+    }
+  }
+  const pairs=input?.destinations;
+  if(!Array.isArray(pairs)||!pairs.length) add('Destinations','UNKNOWN','No destination comparison supplied.');
+  else for(const pair of pairs) {
+    const result=compare(pair?.baseline,pair?.candidate);
+    add('Destination · '+(alias(pair?.alias)?pair.alias:'comparison'),result.status,
+      result.changed?.length?'Review differences in '+result.changed.join(', '):
+      result.status==='OK'?'Seven selected fields match.':result.note);
+  }
+  const {required,assigned,complete}=input?.entitlements||{};
+  const units=n=>Number.isSafeInteger(n)&&n>=0;
+  if(!Array.isArray(required)||!required.length||!Array.isArray(assigned))
+    add('Entitlements','UNKNOWN','Supply a baseline and scoped inventory.');
+  else for(const r of required){
+    if(!alias(r?.service)||!alias(r?.plan)||!units(r?.additional)){
+      add('Entitlement','UNKNOWN','Invalid service, plan or requested units.');continue;
+    }
+    const match=a=>a?.service===r.service&&a?.plan===r.plan;
+    const list=assigned.filter(match), label='Entitlement · '+r.service+' / '+r.plan;
+    if(required.filter(match).length!==1||list.length>1) add(label,'UNKNOWN','Duplicate plan. Consolidate its units.');
+    else if(!list.length) add(label,complete===true?'ALERT':'UNKNOWN','Plan absent from supplied inventory.');
+    else {
+      const a=list[0];
+      if(a.enabled===false) add(label,'ALERT','Plan is disabled.');
+      else if(a.enabled!==true) add(label,'UNKNOWN','Missing assignment status.');
+      else if(a.unlimited===true&&a.limit===undefined) add(label,'OK','Enabled, declared unlimited.');
+      else if(!units(a.limit)||!units(a.used)||a.unlimited===true) add(label,'UNKNOWN','Supply consistent quota and usage.');
+      else {
+        const free=a.limit-a.used;
+        add(label,free<r.additional?'ALERT':free===r.additional?'REVIEW':'OK',
+          free+' available · '+r.additional+' requested');
+      }
+    }
+  }
+  return {status:grade(rows),checks:rows};
+}
+
+function eventRecord(e) {
+  const keys=['eventId','service','area','at','state','severity'];
+  if(!e||Object.keys(e).length!==keys.length||!keys.every(k=>Object.hasOwn(e,k))||
+    !alias(e.eventId)||!alias(e.service)||!Object.hasOwn(layers,e.area)||
+    !Number.isFinite(instant(e.at))||!['OPEN','CLOSED'].includes(e.state)||
+    !['WARNING','ERROR'].includes(e.severity)) throw Error('Invalid mapped event');
+  return Object.fromEntries(keys.map(k=>[k,e[k]]));
+}
+
+function correlate(incident,hits,events) {
+  const when=instant(incident.observedAt);
+  if(!alias(incident.service)||!Number.isFinite(when)||!Array.isArray(events)||events.length>10000)
+    throw Error('Invalid incident scope');
+  const active=new Map();
+  const topics=new Set(hits.map(x=>x.id.split('-')[0]));
+  for(const raw of events) {
+    const e=eventRecord(raw);
+    if(e.service!==incident.service||instant(e.at)>when)continue;
+    const key=e.eventId, prev=active.get(key);
+    if(prev&&prev.area!==e.area) throw Error('Event identity conflict');
+    if(prev&&instant(prev.at)===instant(e.at)&&
+      (prev.state!==e.state||prev.severity!==e.severity))throw Error('Conflicting event updates');
+    if(!prev||instant(prev.at)<instant(e.at))active.set(key,e);
+  }
+  const matches=[...active.values()].filter(e=>e.state==='OPEN'&&topics.has(e.area)&&when-instant(e.at)<=900000)
+    .map(e=>({eventId:e.eventId,area:e.area,severity:e.severity,at:e.at,
+      minutesBefore:Math.round((when-instant(e.at))/60000),ruleIds:hits.filter(h=>h.id.startsWith(e.area+'-')).map(h=>h.id)}))
+    .sort((a,b)=>instant(b.at)-instant(a.at));
+  return {status:matches.length?'RELATED':'UNKNOWN',matches};
+}
+
+
+
+// Curated summaries, not copies of restricted support content.
+function references() {
+  return rules.map(r=>({id:'guide-'+r.id,title:r.title,kind:'guide',source:r.url,
+    tags:[r.id],text:r.why+' '+r.next+' '+r.verify,aiAllowed:true}));
+}
+function tokens(s){
+  return new Set((s.toLowerCase().match(/[a-z0-9]{3,}/g)||[]).filter(t=>!['the','and','with','for','this','from','check','your','that'].includes(t)));
+}
+// Filter by scope upstream. Rank by explicit rule tags and inverse document frequency.
+function retrieve(findings,docs,limit=5){
+  if(!findings.length)return [];
+  const matching=new Set(findings.map(r=>r.id));
+  const q=tokens(findings.map(f=>f.title+' '+f.next).join(' '));
+  const df=new Map();
+  const index=docs.map(doc=>{
+    const words=tokens(doc.title+' '+doc.text);
+    for(const w of words)df.set(w,(df.get(w)||0)+1);
+    return {doc,words};
+  });
+  return index.flatMap(({doc,words})=>{
+    const tags=doc.tags.filter(t=>matching.has(t));
+    if(!tags.length)return [];
+    let score=tags.length*20+(doc.kind==='runbook'?5:0);
+    for(const t of q)if(words.has(t)) score+=Math.log(1+docs.length/df.get(t));
+    return [{...doc,score:Math.round(score*10)/10}];
+  }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,limit);
+}
+
+
+
+
+function localBrief(findings){
+  return {mode:'local',explanation:findings.length?findings.slice(0,3).map(f=>f.title+'. '+f.next).join(' '):
+    'No recognized signal. Check the first failing hop and the observation time.',
+    citations:findings.slice(0,3).map(f=>'guide-'+f.id)};
+}
+
+const example={"incident":{"service":"orders-qa","observedAt":"2026-12-25T09:15:00Z","excerpt":"HTTP 403 Access denied to resource /sap/opu/odata on system ERP.\nHTTP 403 CSRF token validation failed.","events":[{"eventId":"ALM-01","service":"orders-qa","area":"CC","at":"2026-12-25T09:12:00Z","state":"OPEN","severity":"ERROR"},{"eventId":"ALM-01","service":"orders-qa","area":"CC","at":"2026-12-25T09:12:00Z","state":"OPEN","severity":"ERROR"},{"eventId":"ALM-02","service":"orders-qa","area":"ID","at":"2026-12-25T09:03:00Z","state":"OPEN","severity":"WARNING"},{"eventId":"ALM-02","service":"orders-qa","area":"ID","at":"2026-12-25T09:10:00Z","state":"CLOSED","severity":"WARNING"},{"eventId":"ALM-03","service":"different-service","area":"CC","at":"2026-12-25T09:11:00Z","state":"OPEN","severity":"ERROR"}]},"inventory":{"certificates":[{"alias":"orders-client","expiresAt":"2026-12-31T09:15:00Z"},{"alias":"orders-server","expiresAt":"2027-04-01T09:15:00Z"}],"destinations":[{"alias":"erp-qa","baseline":{"Type":"HTTP","ProxyType":"OnPremise","Authentication":"PrincipalPropagation","CloudConnectorLocationId":"QA","URL":"http://erp.example.invalid:8000/sap/opu/odata"},"candidate":{"Type":"HTTP","ProxyType":"OnPremise","Authentication":"PrincipalPropagation","CloudConnectorLocationId":"TEST","URL":"http://erp.example.invalid:8000/sap/opu/odata"}}],"entitlements":{"complete":true,"required":[{"service":"destination","plan":"lite","additional":1},{"service":"connectivity","plan":"lite","additional":1}],"assigned":[{"service":"destination","plan":"lite","enabled":true,"limit":2,"used":2},{"service":"connectivity","plan":"lite","enabled":true,"unlimited":true}]}},"passages":[{"id":"sample-1","title":"Orders QA runbook","kind":"runbook","tags":["CC-02","ID-04"],"source":"Synthetic training example","text":"Confirm which component returned each response. Compare the failed OData path with the approved mapping. Keep requests separate until their identifiers match."}]};
+const get=id=>document.getElementById(id);
+function label(tag,text,cls){
+  const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x;
+}
+function add(id,name,status,detail){
+  const row=label('div','','item'),top=label('div','','row');
+  top.append(label('h3',name),label('span',status,'tag '+status));
+  row.append(top,label('p',detail));
+  get(id).append(row);
+  return row;
+}
+function decision(value){
+  get('decision').textContent=value||'Awaiting reviewer · QA exercise only';
+  get('yes').disabled=get('no').disabled=!!value;
+}
+function render(){
+  const {incident,inventory,passages}=structuredClone(example);
+  const mode=get('scenario').value,now=instant(incident.observedAt);
+  if(mode==='closed')incident.events.push({...incident.events[0],at:'2026-12-25T09:14:00Z',state:'CLOSED'});
+  if(mode==='other')incident.excerpt='Unclassified business response';
+  if(mode==='clean'){
+    inventory.destinations[0].candidate=inventory.destinations[0].baseline;
+    inventory.certificates[0].expiresAt='2027-08-01T00:00:00Z';
+    inventory.entitlements.assigned[0].limit=5;
+  }
+  const {findings}=analyze(incident.excerpt);
+  const {checks}=preflight(inventory,now);
+  const {matches}=correlate(incident,findings,incident.events);
+  const docs=retrieve(findings,[...references(),...passages]);
+  for(const key of ['findings','inventory','events','sources'])get(key).replaceChildren();
+  get('overview').textContent=findings.length+' log signals · '+checks.filter(c=>c.status!=='OK').length+' readiness items to review · '+matches.length+' related events';
+  for(const f of findings)add('findings',f.title,f.id,f.next);
+  if(!findings.length)add('findings','No recognized pattern','UNKNOWN','Request additional evidence.');
+  for(const c of checks)add('inventory',c.name,c.status,c.detail);
+  for(const m of matches)add('events',m.eventId,m.severity,m.minutesBefore+' minutes before the incident · '+m.ruleIds.join(', '));
+  if(!matches.length)add('events','No qualifying event','UNKNOWN','Check the monitored scope and time window.');
+  get('brief').textContent=localBrief(findings).explanation;
+  for(const doc of docs){
+    const row=add('sources',doc.title,doc.kind,doc.text);
+    if(doc.source.startsWith('https://')){
+      const a=label('a','Read reference ↗');a.href=doc.source;a.target='_blank';a.rel='noopener noreferrer';row.append(a);
+    }
+  }
+  if(!docs.length)get('sources').textContent='No matching references.';
+  decision('');
+}
+get('scenario').onchange=render;
+get('reset').onclick=()=>{get('scenario').value='open';render();};
+get('yes').onclick=()=>decision('Simulated approval · A fresh state check would be required. No action sent.');
+get('no').onclick=()=>decision('Rejected · No action sent.');
+render();
+</script></body></html>

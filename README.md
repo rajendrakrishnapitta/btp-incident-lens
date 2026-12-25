@@ -2,7 +2,32 @@
 
 A troubleshooting toolkit for SAP BTP operations teams. Start with a failed request, find the relevant layer, and identify the next observation that would confirm or rule out each lead.
 
-**Version 0.1 · Prototype** — The included examples are synthetic. The live adapters have been tested with mocked responses. Validate against a nonproduction tenant before operational use.
+**Version 0.2 · Six-phase review build** — Try the walkthrough locally with synthetic evidence. SAP API calls and Cloud Foundry changes have been tested with mocks. Tenant validation remains open.
+
+## Start here
+
+Download the [offline operations exercise](Operations-Review.html) and open it in a browser. Change the evidence in a failed sales order case, see which checks clear, and practice an approval. The exercise never contacts a tenant or signs a change. The [original log analyzer](BTP-Incident-Lens.html) accepts your redacted excerpts.
+
+From a clean checkout, use Node.js 22 or 24. No dependency installation or SAP account is required for the demo.
+
+```sh
+node src/build.mjs
+node --test
+node src/ops.mjs demo
+```
+
+The fixture contains two error signatures, a certificate near expiry, a changed destination location and insufficient free plan quota. Five Cloud ALM event records produce one relevant event after correlation. The case is intentionally flagged ALERT. It never triggers remediation.
+
+| Phase | Delivered capability | Input and boundary |
+|---|---|---|
+| 1 · Triage | 22 signatures, Cloud Foundry and Integration Suite monitoring | Offline text or explicit service access |
+| 2 · Readiness | Certificate dates, seven destination fields, plan assignment and capacity | Public PEM or sanitized inventory snapshots |
+| 3 · Correlation | Authenticated Cloud ALM event receiver, deduplication and incident timeline | Mapped webhook behind an operator gateway or local fixtures |
+| 4 · Explanation | SAP AI Core generative AI hub orchestration with citation checks and local fallback | Explicit CLI opt-in and an authorized deployment |
+| 5 · Retrieval | Tagged, ranked reference passages, approved SAP material and runbooks | Local, service-specific registry with document digests and expiry |
+| 6 · Change control | Signed request, separate approve or reject decision, dry run, execution and audit | One supported write, starting a previously stopped, allowlisted CF app |
+
+Read the [operator guide](docs/OPERATIONS.md) for configuration and the [sandbox acceptance checklist](docs/VALIDATION.md) before enabling a live adapter. All changes stay outside the analyzer and the worker. The separate command-line executor requires explicit authorization.
 
 ## Try the first incident
 
@@ -51,7 +76,7 @@ The worker monitors **Cloud Integration message counts only**. It needs no publi
 
 1. Choose an authorized sandbox space and check the account, org and space with `cf target`. Have an Integration Suite administrator confirm the correct tenant, Process Integration Runtime service offering and `api` plan. Check the available Node.js buildpack. Deployment uses quota and may incur charges.
 2. Prepare a dedicated service instance named `lens-monitor` with MonitoringDataRead and the client credentials grant. The public example file `monitoring-parameters.json` contains role parameters only. If the marketplace offers `it-rt` with this plan, a typical provisioning command is shown below. Skip provisioning if an approved binding already exists.
-3. Build from a clean checkout. Review the generated `stage/` directory before pushing. It should contain just the two package files and three runtime modules under src. Keep secrets out of source and staging. Push only the staged directory.
+3. Build from a clean checkout. Review the generated `stage/` directory before pushing. It should contain the two package files and twelve runtime modules under src. The optional case task can run separately from the monitor. The stage excludes the signing and execution modules, approval material, local case files and private reference content. Keep secrets out of source and staging. Push only the staged directory.
 4. Observe the first summary in logs, compare counts to the monitor using the same UTC window and confirm app behavior under missing permission. Do not use production data for the initial validation.
 
 ```sh
@@ -83,15 +108,16 @@ Each cycle queries **FAILED**, **ESCALATED**, **RETRY** and **COMPLETED** for me
 | 2 | Alert, including a failed message, an escalated message or a crashed instance |
 | 3 | Missing inputs, unmatched text, insufficient data or unverified collection |
 
-The worker emits one JSON object per sample. Alerts outrank unknown, then review, then OK. Check individual rows even when an alert is present. Log matches do not prove impact. Negated errors, historical records, localization and uncommon formats can produce false positives or omissions. The CLI is read-only with respect to business data. It does not replay transactions, restart applications, change authorizations or test arbitrary external hosts.
+The worker emits one JSON object per sample. Alerts outrank unknown, then review, then OK. Check individual rows even when an alert is present. Log matches do not prove impact. Negated errors, historical records, localization and uncommon formats can produce false positives or omissions. The CLI is read-only with respect to business data. The monitoring CLI does not replay transactions, restart applications, change authorizations or test arbitrary external hosts. The separate approval CLI can request a start only through the gated process described above.
 
 ## Development
 
+- `src/ops.mjs` is the six-phase command-line entry point. `src/incident.mjs` combines findings, inventory, event correlation, retrieval and explanation. `src/approval.mjs` is isolated from model output.
 - `src/engine.mjs` contains the shared rules, static source URLs and five incident examples.
 - `src/view.html` and `src/build.mjs` generate the standalone HTML and staging files.
 - `src/compare.mjs`, `src/live.mjs` and `src/cli.mjs` handle local comparisons and live results.
 - `src/worker.mjs` runs the optional monitor. `test/triage.test.mjs` includes mock APIs and a DOM stub for browser logic.
 
-When adding a rule, use an anonymized positive example, a negative test, an operational verification step and a source. Rebuild the HTML before running tests. The source map and proposed follow-up projects are in RESEARCH.md.
+When adding a rule, use an anonymized positive example, a negative test, an operational verification step and a source. Rebuild the HTML before running tests. See [research notes](RESEARCH.md) for original sources and longer-term ideas.
 
 Independent project. No SAP affiliation or endorsement is implied.
