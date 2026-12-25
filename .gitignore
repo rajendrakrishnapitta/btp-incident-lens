@@ -1,0 +1,12 @@
+node_modules/
+.env*
+*.log
+!examples/sales-order.log
+*.key
+*.pem
+*.credentials*
+default-env.json
+service-key*.json
+local/
+reports/
+stage/
