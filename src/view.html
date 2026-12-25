@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>BTP Incident Lens · Local triage</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#132f41;font:15px/1.55 system-ui,-apple-system,sans-serif}
+nav{background:#0b2638;color:white}nav div,main{width:min(1160px,92%);margin:auto}
+nav div{display:flex;align-items:center;gap:12px;padding:16px 0;font-weight:660;font-size:18px;letter-spacing:-.4px}
+svg{width:31px;height:31px}nav small{margin-left:auto;font-size:12px;color:#a6ecdd;font-weight:550;letter-spacing:.2px}
+header{padding:34px 0 20px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,40px);font-weight:680;line-height:1.22;letter-spacing:-1.4px}
+header p{margin-top:8px;color:#426276}h2{font-size:19px;letter-spacing:-.4px}h3{line-height:1.3;font-size:18px;margin:10px 0 6px}
+section,article{background:white;border:1px solid #d4dfe5;border-radius:15px;padding:22px}
+main{padding-bottom:40px}.grid{display:grid;grid-template-columns:minmax(0, .91fr) minmax(0,1.09fr);gap:22px;align-items:start}
+button,select,textarea,input{font:inherit;border:1px solid #b8ccd6;color:inherit;border-radius:8px;background:white;padding:9px 13px;max-width:100%}
+button,select,summary{cursor:pointer}button{font-size:14px;font-weight:600}button:hover{background:#e8f3f7}
+:focus-visible{outline:3px solid #439bd4;outline-offset:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.chips{justify-content:start;gap:7px;margin:14px 0}.chips button{font-size:13px;padding:6px 10px;border-radius:16px}
+.chips button[aria-pressed=true]{color:#075e56;background:#dff6f1;border-color:#7acabe}
+textarea{width:100%;background:#f7f9fb;font:14px/1.65 ui-monospace,monospace;padding:14px;display:block;resize:vertical;min-height:176px;margin:7px 0 12px}
+label,.note,footer{font-size:13px;color:#466375}.note{margin-top:13px}
+.primary{background:#086b67;border-color:#086b67;color:white}.primary:hover{background:#085653}
+.badge{font:600 11px/1.6 system-ui;letter-spacing:.7px;background:#e1f4f1;color:#00645c;padding:3px 9px;border-radius:5px;text-transform:uppercase}
+.mark{color:#8d420f;background:#ffeedb}.line{color:#536e80;font-size:13px}
+article{margin:12px 0;border-left:4px solid #238981}article p{color:#355062}article b{display:block;font-size:13px;margin:12px 0 3px}
+article .bottom{font-size:13px;border-top:1px solid #e1e8ec;margin-top:16px;padding-top:13px}
+a{color:#075c9a;font-weight:600;text-underline-offset:3px}
+#tools{margin-top:22px}#list{margin-top:14px}details{border-top:1px solid #dce5e9;padding:11px 2px}
+summary{font-weight:570}details p{margin:8px 0;color:#3c5564}details .badge{margin-right:8px}
+footer{margin-top:21px}#summary{margin:6px 0 0}#count{font-weight:620}#export:disabled{opacity:.45;cursor:default}
+@media(max-width:780px){.grid{grid-template-columns:1fr}section,article{padding:16px}header{padding-top:22px}nav div{font-size:16px}nav small{font-size:11px}textarea{font-size:16px}input{width:100%}}
+</style></head>
+<body><nav><div><svg viewBox="0 0 32 32" fill="none" stroke="#68dfc6" stroke-width="2.4" stroke-linecap="round"><circle cx="13.5" cy="13.5" r="10.4"/><path d="m21 21 8 8M6.5 14h4l2-5 3 9 2-4h3"/></svg>BTP Incident Lens<small>● &nbsp; Local analysis</small></div></nav>
+<main><header><h1>Where did the request fail?</h1><p>Compare SAP BTP error messages with 22 known patterns. Choose a sample or paste a redacted excerpt.</p></header>
+<div class="grid"><section>
+<div class="row"><h2>Incident evidence</h2><span class="badge" id="mode">Sample</span></div>
+<div class="row chips" id="samples"></div>
+<label for="input">Log excerpt · 500,000 characters maximum</label>
+<textarea id="input" maxlength="500000" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste a redacted error message here."></textarea>
+<div class="row"><button id="reset">Clear</button><button class="primary" id="run">Analyze excerpt →</button></div>
+<p class="note">The analyzer runs in this page. It does not upload or store the text. Remove credentials and business data before pasting. Source links open external sites.</p>
+</section>
+<div><div class="row"><h2 id="count">Findings</h2><button id="export">Save brief ↓</button></div>
+<p id="summary" class="line" role="status"></p><div id="cards"></div></div></div>
+<section id="tools"><div class="row"><h2>Check library</h2><div class="row"><select id="layer" aria-label="Filter by area"><option value="">All areas</option></select><input aria-label="Search the check library" type="search" id="search" placeholder="Search error or symptom"></div></div><div id="list"></div></section>
+<footer>Independent troubleshooting aid · v0.1 · Treat matches as leads and verify the cause. Some SAP references require sign-in. The live collectors are separate tools in the source package.</footer></main>
+<script>
+/*ENGINE*/
+const el=id=>document.getElementById(id);
+let current=null, selected=-1;
+function make(tag,text,cls){
+ const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node;
+}
+function link(r){
+ const a=make('a','SAP reference ↗');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';return a;
+}
+function resetResults(){
+ current=null;el('cards').replaceChildren();el('count').textContent='Findings';el('summary').textContent='Run the check to refresh findings.';el('export').disabled=true;
+}
+function mark(i){
+ selected=i;el('mode').textContent=i<0?'Local excerpt':'Sample';
+ [...el('samples').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+}
+function show(){
+ resetResults();
+ const text=el('input').value;
+ if(!text.trim()){el('summary').textContent='Select a sample or paste a redacted excerpt.';return;}
+ if(text.length>500000){el('summary').textContent='Shorten the excerpt to 500,000 characters.';return;}
+ current=analyze(text);
+ const n=current.findings.length;
+ el('count').textContent=n+' finding'+(n===1?'':'s');
+ el('summary').textContent=n?'Follow each lead independently. Line numbers refer to the excerpt.':'Unknown · No matching pattern. Check adjacent logs and the first failing hop.';
+ el('export').disabled=false;
+ for(const r of current.findings){
+   const card=make('article','');
+   const top=make('div','','row');
+   top.append(make('span',r.id+' · '+r.area,'badge'),make('span',r.count+' hit'+(r.count===1?'':'s')+' · line '+r.lines.join(', ')+(r.count>6?'…':''),'line'));
+   const bottom=make('div','','row bottom');bottom.append(make('span',r.owner),link(r));
+   card.append(top,make('h3',r.title),make('p',r.why),make('b','Check next'),make('p',r.next),make('b','Verify'),make('p',r.verify),bottom);
+   el('cards').append(card);
+ }
+}
+function library(){
+ const term=el('search').value.trim().toLowerCase(), area=el('layer').value;
+ const results=rules.filter(r=>(!area||r.area===area)&&[r.id,r.title,r.area,r.example,r.next,r.why].join(' ').toLowerCase().includes(term));
+ el('list').replaceChildren();
+ for(const r of results){
+   const d=make('details',''),s=make('summary','');
+   s.append(make('span',r.id,'badge'),make('span',r.title));
+   const b=make('button','Try example');b.onclick=()=>{el('input').value=r.example;mark(-2);el('mode').textContent='Sample';show();el('input').scrollIntoView({block:'center'});};
+   const bottom=make('div','','row');bottom.append(b,link(r));
+   d.append(s,make('p',r.example),make('p',r.next),bottom);el('list').append(d);
+ }
+ if(!results.length)el('list').append(make('p','No matches. Try a broader search or another area.'));
+}
+function sample(i){el('input').value=samples[i][1];mark(i);show();}
+samples.forEach(([name],i)=>{const b=make('button',name);b.onclick=()=>sample(i);el('samples').append(b);});
+for(const area of [...new Set(rules.map(r=>r.area))].sort()){const o=make('option',area);o.value=area;el('layer').append(o);}
+el('layer').onchange=library;el('search').oninput=library;
+el('reset').onclick=()=>{el('input').value='';mark(-1);show();el('input').focus();};
+el('input').oninput=()=>{mark(-1);resetResults();};
+el('run').onclick=show;
+el('export').onclick=()=>{
+ if(!current)return;
+ const brief={source:selected===-1?'Local excerpt':'Synthetic example',generatedUTC:new Date().toISOString(),...current};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(brief,null,2)],{type:'application/json'}));
+ const a=make('a','');a.href=url;a.download='incident-brief.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+library();sample(0);
+</script></body></html>

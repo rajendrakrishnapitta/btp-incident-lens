@@ -1,0 +1,13 @@
+---
+applications:
+  - name: btp-incident-lens
+    memory: 256M
+    disk_quota: 512M
+    instances: 1
+    no-route: true
+    health-check-type: process
+    buildpacks:
+      - nodejs_buildpack
+    command: node src/worker.mjs
+    services:
+      - lens-monitor

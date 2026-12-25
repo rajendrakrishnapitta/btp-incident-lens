@@ -1,0 +1,1 @@
+{"Type":"HTTP","ProxyType":"OnPremise","Authentication":"BasicAuthentication","CloudConnectorLocationId":"PROD","URL":"http://erp.example.invalid:8000/sap/opu"}
