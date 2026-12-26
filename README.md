@@ -1,5 +1,7 @@
 # BTP Incident Lens
 
+[![Docker lab](https://github.com/rajendrakrishnapitta/btp-incident-lens/actions/workflows/docker-lab.yml/badge.svg?branch=main)](https://github.com/rajendrakrishnapitta/btp-incident-lens/actions/workflows/docker-lab.yml)
+
 A troubleshooting toolkit for SAP BTP operations teams. Start with a failed request, find the relevant layer, and identify the next observation that would confirm or rule out each lead.
 
 **Version 0.3 · Seven-phase review build** — Try the walkthrough locally with synthetic evidence. SAP API calls and Cloud Foundry changes have been tested with mocks. Tenant validation remains open.

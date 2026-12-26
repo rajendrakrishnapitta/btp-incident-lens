@@ -1,0 +1,27 @@
+name: Docker lab
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Phase 7 integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build and exercise the local lab
+        run: bash lab/ci.sh
