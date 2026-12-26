@@ -1,0 +1,81 @@
+name: incident-lens-lab
+x-node: &node
+  build:
+    context: .
+    dockerfile: lab/Dockerfile
+  read_only: true
+  init: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+services:
+  dashboard:
+    <<: *node
+    depends_on:
+      database: {condition: service_healthy}
+      simulator: {condition: service_healthy}
+      ollama: {condition: service_started}
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["db_socket:/var/run/postgresql:ro"]
+    networks: [front, lab]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  simulator:
+    <<: *node
+    command: ["node","lab/simulator.mjs"]
+    networks: [lab]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:9090/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+  database:
+    image: postgres:17-alpine
+    network_mode: none
+    # Only the dashboard shares the local socket. No database TCP listener.
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        export POSTGRES_PASSWORD="$$(cat /proc/sys/kernel/random/uuid)"
+        exec docker-entrypoint.sh postgres -c listen_addresses=
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - db_socket:/var/run/postgresql
+      - ./lab/init.sql:/docker-entrypoint-initdb.d/01-lens.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","test \"$$(cat /proc/1/comm)\" = postgres && psql -U lens -d postgres -c 'SELECT id FROM drills LIMIT 0'"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
+  ollama:
+    image: ollama/ollama:0.40.26
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes: ["models:/root/.ollama"]
+    networks: [lab, downloads]
+    healthcheck:
+      test: ["CMD","ollama","list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  model:
+    image: ollama/ollama:0.40.26
+    networks: [lab]
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+    depends_on:
+      ollama: {condition: service_healthy}
+    entrypoint: ["/bin/sh","-ec"]
+    command: ["ollama show qwen2.5:1.5b >/dev/null 2>&1 || exec ollama pull qwen2.5:1.5b"]
+networks:
+  front: {}
+  lab: {internal: true}
+  downloads: {}
+volumes:
+  db_data: {}
+  db_socket: {}
+  models: {}

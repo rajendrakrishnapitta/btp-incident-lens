@@ -2,9 +2,13 @@
 
 A troubleshooting toolkit for SAP BTP operations teams. Start with a failed request, find the relevant layer, and identify the next observation that would confirm or rule out each lead.
 
-**Version 0.2 · Six-phase review build** — Try the walkthrough locally with synthetic evidence. SAP API calls and Cloud Foundry changes have been tested with mocks. Tenant validation remains open.
+**Version 0.3 · Seven-phase review build** — Try the walkthrough locally with synthetic evidence. SAP API calls and Cloud Foundry changes have been tested with mocks. Tenant validation remains open.
 
-## Start here
+## Start the Phase 7 laptop lab
+
+Read [START-HERE.md](START-HERE.md) for Docker setup. From the project root run `docker compose up -d --build` and open [localhost:8080](http://localhost:8080). Practice nine simulated incidents with local Ollama explanations, PostgreSQL history and an isolated mock app. No BTP account or model key is required. [Optional Keycloak login and architecture](docs/LOCAL-LAB.md).
+
+## Earlier offline exercises
 
 Download the [offline operations exercise](Operations-Review.html) and open it in a browser. Change the evidence in a failed sales order case, see which checks clear, and practice an approval. The exercise never contacts a tenant or signs a change. The [original log analyzer](BTP-Incident-Lens.html) accepts your redacted excerpts.
 
@@ -26,6 +30,7 @@ The fixture contains two error signatures, a certificate near expiry, a changed 
 | 4 · Explanation | SAP AI Core generative AI hub orchestration with citation checks and local fallback | Explicit CLI opt-in and an authorized deployment |
 | 5 · Retrieval | Tagged, ranked reference passages, approved SAP material and runbooks | Local, service-specific registry with document digests and expiry |
 | 6 · Change control | Signed request, separate approve or reject decision, dry run, execution and audit | One supported write, starting a previously stopped, allowlisted CF app |
+| 7 · Laptop lab | Docker Compose, fault simulator, local AI, history and optional sign-in | Local fixtures only. Practice changes affect a mock app. |
 
 Read the [operator guide](docs/OPERATIONS.md) for configuration and the [sandbox acceptance checklist](docs/VALIDATION.md) before enabling a live adapter. All changes stay outside the analyzer and the worker. The separate command-line executor requires explicit authorization.
 

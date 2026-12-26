@@ -1,6 +1,6 @@
 {
   "name": "btp-incident-lens",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Local incident triage and a read-only Cloud Integration monitor for SAP BTP",

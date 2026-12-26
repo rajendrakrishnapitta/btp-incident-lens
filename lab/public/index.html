@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTP Incident Lens · Local lab</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><div class="top">
+<svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="15" cy="15" r="11"/><path d="m23 23 9 9M8 16h4l2-6 3 10 2-5h3"/></svg>
+<strong>BTP Incident Lens</strong><span class="tag">Local lab</span>
+<span id="auth"></span><span id="model" role="status">Checking Ollama…</span>
+</div></header>
+<div class="layout">
+<aside>
+<div class="tabs"><button id="catalog" aria-pressed="true">Scenarios</button><button id="recent" aria-pressed="false">History</button></div>
+<p id="hint">Select a fault to run a new drill.</p><nav id="items" aria-label="Drills"></nav>
+<p class="note">Synthetic data only. No BTP connection or live changes.</p>
+</aside>
+<main>
+<div id="error" role="alert" hidden></div>
+<div id="loading" role="status">Loading lab…</div>
+<div id="case" hidden>
+<div class="row"><div><small id="eyebrow"></small><h1 id="title"></h1></div><button id="rerun">↻ Run again</button></div>
+<section class="trace">
+<div class="row"><b id="http"></b><span id="time"></span></div>
+<pre id="log"></pre>
+</section>
+<div id="metrics"></div>
+<section id="ai">
+<div class="row"><div><small id="mode"></small><h2>Incident brief</h2></div><button class="primary" id="ask">Ask local AI</button></div>
+<div aria-live="polite"><p id="explanation"></p><p id="warning" hidden></p><div id="citations"></div></div>
+</section>
+<section id="control" hidden>
+<small>REMEDIATION SANDBOX</small><h2>Orders app · <span id="state"></span></h2>
+<p id="instruction"></p><div id="actions"></div>
+</section>
+<div class="pair">
+<section><h2>Diagnostic signals</h2><div id="signals"></div></section>
+<section><h2>Related events</h2><div id="events"></div><p class="note">Simulated Cloud ALM matches in the previous 15 minutes. A match alone cannot establish the cause.</p></section>
+</div>
+<section><h2>Readiness checks</h2><div id="checks"></div></section>
+<section><h2>Evidence &amp; runbooks</h2><div id="docs"></div></section>
+</div>
+</main>
+</div>
+</body></html>
